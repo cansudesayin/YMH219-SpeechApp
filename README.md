@@ -10,7 +10,7 @@ Bu proje **Nesne Tabanlı Programlama (YMH 219)** dersi ek uygulama ödevi kapsa
 - **Platform:** .NET 10 (Windows Forms)
 - **Geliştirme ortamı:** Visual Studio Community 2026
 - **Konuşma sentezi (TTS):** `System.Speech.Synthesis.SpeechSynthesizer`
-- **Konuşma tanıma (STT):** `System.Speech.Recognition.SpeechRecognitionEngine` + `DictationGrammar`
+- **Konuşma tanıma (STT):** `System.Speech.Recognition.SpeechRecognitionEngine` + `DictationGrammar` (serbest dikte) ve `GrammarBuilder` / `Choices` (hazır ifade modu)
 - **Dosya kaydı:** `StreamWriter` (UTF-8)
 - **NuGet paketleri:** `System.Speech` (11.0.0)
 
@@ -52,7 +52,10 @@ Mikrofon için *Ayarlar → Gizlilik → Mikrofon* bölümünde masaüstü uygul
 
 **Sesten Metne (STT)**
 - Kurulu konuşma tanıyıcıların listelenmesi; önce Türkçe, yoksa İngilizce (ABD) tanıyıcı otomatik seçilir. Seçilen dile göre bilgilendirme notu gösterilir.
-- **Dinlemeyi Başlat / Durdur**: mikrofon sürekli dinlenir, tanınan her cümle **saat ve güven yüzdesiyle** listeye eklenir (düşük güvenli sonuçlar soluk gösterilir).
+- İki tanıma modu:
+  - **Hazır ifade modu** (varsayılan): yalnızca tanımlı ifadeler (*hello, good morning, good evening, thank you, how are you, my name is cans, this is a test, open the window, read the text, stop listening*) tanınır. Dilbilgisi küçük olduğu için çok daha isabetlidir. İfade listesi arayüzde gösterilir.
+  - **Serbest dikte**: her türlü konuşma metne çevrilmeye çalışılır (`DictationGrammar`).
+- **Dinlemeyi Başlat / Durdur**: mikrofon sürekli dinlenir, tanınan her cümle **saat ve güven yüzdesiyle** listeye eklenir (düşük güvenli sonuçlar soluk gösterilir). Cümle sonu için bekleme süreleri (`EndSilenceTimeout`) cümlelerin bölünmeden tanınacağı şekilde ayarlanmıştır.
 - Tanınan metinleri **okuma alanına aktarma** (TTS ile sesli okutma).
 - Tanınan metinleri **.txt dosyasına kaydetme**.
 - Renkli durum göstergesi: ○ HAZIR / ● DİNLENİYOR.
@@ -66,28 +69,28 @@ Mikrofon için *Ayarlar → Gizlilik → Mikrofon* bölümünde masaüstü uygul
 | Sınıf | Görevi |
 |---|---|
 | `MetinOkuyucu` | `SpeechSynthesizer` sarmalayıcısı: ses listesi/seçimi, hız, oku/duraklat/devam/durdur; durumu `OkumaDurumu` enum (Hazir, Okuyor, Duraklatildi) ile tutar, `DurumDegisti` ve `HataOlustu` olaylarıyla arayüzü bilgilendirir |
-| `KonusmaTanima` | `SpeechRecognitionEngine` sarmalayıcısı: kurulu tanıyıcılar, dikte dilbilgisi, varsayılan mikrofon, sürekli dinleme; `MetinTanindi(metin, güven)`, `DurumDegisti`, `HataOlustu` olayları |
+| `KonusmaTanima` | `SpeechRecognitionEngine` sarmalayıcısı: kurulu tanıyıcılar, serbest dikte veya hazır ifade dilbilgisi, varsayılan mikrofon, sürekli dinleme; `MetinTanindi(metin, güven)`, `DurumDegisti`, `HataOlustu` olayları |
 | `Form1` | Arayüz: TTS ve STT bölümleri, durum göstergeleri, dosya kaydı ve aktif işlem bilgisi |
 
 Konuşma kütüphanesinin olayları farklı bir iş parçacığından gelebildiği için form, arayüz güncellemelerini `BeginInvoke` ile arayüz iş parçacığına aktarır. Her iki sınıf da `IDisposable` uygular ve form kapanırken kaynakları serbest bırakır.
 
 ## Ekran Görüntüleri
 
-**Ana pencere: Türkçe ses (Microsoft Tolga) ile okuma duraklatılmış, aktif işlem bilgisi; sağda STT bölümü**
+**Metinden sese: Türkçe ses (Microsoft Tolga) ile okuma duraklatılmış ve aktif işlem bilgisi. Sağda, konuşma tanıyıcı henüz kurulu değilken STT bölümünün devre dışı bırakılıp uyarı gösterilmesi (hata yönetimi)**
 
 ![Metinden sese](ekran-goruntuleri/ekran1.png)
 
-**Hazır durumda uygulama ve konuşma tanıyıcı kurulu olmayan bilgisayarda hata yönetimi: STT bölümü devre dışı, açıklama mesajı gösteriliyor**
+**Sesten metne: İngilizce (en-US) tanıyıcı ve hazır ifade modu ile tanınan cümle, saat ve güven skoru**
 
-![Tanıyıcı bulunamadı](ekran-goruntuleri/ekran2.png)
+![Sesten metne](ekran-goruntuleri/ekran2.png)
 
 ## Bilinen Sınırlamalar ve Geliştirme Notları
 
-- Windows masaüstü konuşma tanıma motoru **Türkçeyi desteklemez**; sesten metne yalnızca kurulu dillerde (ör. İngilizce) çalışır. Geliştirme yapılan bilgisayarda konuşma paketi indirilemediği için ekran görüntüsünde tanıyıcı bulunamadı durumu gösterilmiştir.
+- Windows masaüstü konuşma tanıma motoru **Türkçeyi desteklemez**; sesten metne yalnızca kurulu dillerde (ör. İngilizce) çalışır. Varsayılan olarak tanıyıcı kurulu gelmeyebilir; kurulum adımları yukarıda verilmiştir.
+- **Serbest dikte doğruluğu düşüktür**: eski masaüstü motoru kullanıcının sesine göre eğitilmemişse, aksan, zayıf dizüstü mikrofonu veya ortam gürültüsü nedeniyle yanlış sonuç verebilir. Geliştirme yapılan bilgisayarda mikrofon seviyesi düşük olduğu için güvenilir sonuçlar hazır ifade modunda alınmıştır.
 - `System.Speech` yalnızca Windows'ta çalışır.
-- Dikte tanıma doğruluğu mikrofon kalitesine ve ortam gürültüsüne bağlıdır.
 - Okuma ve dinleme aynı anda açıkken mikrofon hoparlör sesini algılayabilir; kulaklık kullanılması önerilir.
-- İleride eklenebilecekler: Türkçe destekli bulut tabanlı tanıma servisi (ör. Azure Speech), okunan metni ses dosyasına (.wav) kaydetme, komut tanıma (belirli kelimelerle uygulamayı yönetme).
+- İleride eklenebilecekler: Türkçe destekleyen ve daha isabetli bir tanıma motoru (ör. çevrimdışı Whisper modeli veya Azure Speech), okunan metni ses dosyasına (.wav) kaydetme, komut tanıma (belirli kelimelerle uygulamayı yönetme).
 
 ## Öğrenci Bilgileri
 

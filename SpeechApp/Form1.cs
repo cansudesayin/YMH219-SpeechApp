@@ -21,6 +21,7 @@ namespace SpeechApp
 
         // STT kontrolleri
         private readonly ComboBox cmbTanimayici = new ComboBox();
+        private readonly CheckBox chkHazirIfade = new CheckBox();
         private readonly Label lblDilNotu = new Label();
         private readonly ListView lstTaninan = new ListView();
         private readonly Button btnDinle = new Button();
@@ -156,7 +157,14 @@ namespace SpeechApp
             ayarlar.Controls.Add(new Label { Text = "Tanıyıcı:", AutoSize = true, Margin = new Padding(3, 8, 3, 3) });
             ayarlar.Controls.Add(cmbTanimayici);
 
-            lblDilNotu.Dock = DockStyle.Fill;
+            chkHazirIfade.Text = "Hazır ifade modu (daha isabetli)";
+            chkHazirIfade.AutoSize = true;
+            chkHazirIfade.Checked = true;
+            chkHazirIfade.Margin = new Padding(3, 8, 3, 3);
+            chkHazirIfade.CheckedChanged += (s, e) => DilNotunuGuncelle();
+            ayarlar.Controls.Add(chkHazirIfade);
+
+            lblDilNotu.MaximumSize = new System.Drawing.Size(530, 0);   // uzun not alt satıra geçsin
             lblDilNotu.AutoSize = true;
             lblDilNotu.Font = new Font("Segoe UI", 9F, FontStyle.Italic);
             lblDilNotu.Margin = new Padding(3, 0, 3, 6);
@@ -313,6 +321,9 @@ namespace SpeechApp
                 lblDilNotu.Text = $"Not: Windows'ta Türkçe masaüstü konuşma tanıyıcısı yok. Seçili dil: {t.Culture.DisplayName}, bu dilde konuşun.";
                 lblDilNotu.ForeColor = Color.DarkOrange;
             }
+
+            if (chkHazirIfade.Checked)
+                lblDilNotu.Text += "\nSöylenebilecek ifadeler: " + string.Join(", ", KonusmaTanima.HazirIfadeler);
         }
 
         private void BtnDinle_Click(object? sender, EventArgs e)
@@ -328,7 +339,7 @@ namespace SpeechApp
 
             try
             {
-                tanima.Baslat(tanimayicilar[i]);
+                tanima.Baslat(tanimayicilar[i], !chkHazirIfade.Checked);
             }
             catch (Exception ex) when (ex is InvalidOperationException || ex is PlatformNotSupportedException)
             {
@@ -430,6 +441,7 @@ namespace SpeechApp
                 btnDinle.Text = "● Dinlemeyi Başlat";
             }
             cmbTanimayici.Enabled = !tanima.Dinliyor && tanimayicilar.Count > 0;
+            chkHazirIfade.Enabled = !tanima.Dinliyor && tanimayicilar.Count > 0;
 
             bool kayitVar = lstTaninan.Items.Count > 0;
             btnAktar.Enabled = kayitVar;

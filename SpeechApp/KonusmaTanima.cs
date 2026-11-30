@@ -5,6 +5,13 @@ namespace SpeechApp
     // Speech-to-Text: mikrofondan gelen konuşmayı metne dönüştürür
     public class KonusmaTanima : IDisposable
     {
+        // Hazır ifade modunda tanınabilecek cümleler (serbest dikteye göre çok daha isabetli)
+        public static readonly string[] HazirIfadeler =
+        {
+            "hello", "good morning", "good evening", "thank you", "how are you",
+            "my name is cans", "this is a test", "open the window", "read the text", "stop listening"
+        };
+
         private SpeechRecognitionEngine? motor;
 
         public bool Dinliyor { get; private set; }
@@ -19,7 +26,9 @@ namespace SpeechApp
             return SpeechRecognitionEngine.InstalledRecognizers().ToList();
         }
 
-        public void Baslat(RecognizerInfo tanimayici)
+        // serbestDikte = true: her şeyi tanımaya çalışır (DictationGrammar)
+        // serbestDikte = false: yalnızca HazirIfadeler listesindeki cümleleri tanır (Choices + GrammarBuilder)
+        public void Baslat(RecognizerInfo tanimayici, bool serbestDikte)
         {
             if (Dinliyor) return;
             MotoruKapat();
@@ -27,8 +36,21 @@ namespace SpeechApp
             SpeechRecognitionEngine yeniMotor = new SpeechRecognitionEngine(tanimayici);
             try
             {
-                yeniMotor.LoadGrammar(new DictationGrammar());   // serbest konuşma (dikte)
-                yeniMotor.SetInputToDefaultAudioDevice();        // mikrofon yoksa hata fırlatır
+                if (serbestDikte)
+                {
+                    yeniMotor.LoadGrammar(new DictationGrammar());
+                }
+                else
+                {
+                    GrammarBuilder kurucu = new GrammarBuilder(new Choices(HazirIfadeler)) { Culture = tanimayici.Culture };
+                    yeniMotor.LoadGrammar(new Grammar(kurucu));
+                }
+
+                // Cümle sonunda biraz daha uzun sessizlik beklenir; cümle parçalara bölünmeden tanınır
+                yeniMotor.EndSilenceTimeout = TimeSpan.FromSeconds(0.8);
+                yeniMotor.EndSilenceTimeoutAmbiguous = TimeSpan.FromSeconds(1.2);
+
+                yeniMotor.SetInputToDefaultAudioDevice();   // mikrofon yoksa hata fırlatır
             }
             catch
             {
